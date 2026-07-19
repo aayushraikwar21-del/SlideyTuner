@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SlideTune — Trombone Tuner</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+  :root{
+    --bg-0:#151009;
+    --bg-1:#1E1610;
+    --panel:#251B13;
+    --panel-2:#2E2117;
+    --line: rgba(212,168,83,0.14);
+    --brass:#D4A853;
+    --brass-bright:#F0C875;
+    --brass-dim:#8C6E3B;
+    --copper:#C1683D;
+    --teal:#4FA69A;
+    --green:#8CBB6A;
+    --cream:#F2E8D5;
+    --muted:#A0937A;
+    --shadow: 0 30px 60px -20px rgba(0,0,0,0.6);
+  }
+
+  *{ box-sizing:border-box; }
+
+  html,body{
+    margin:0;
+    min-height:100%;
+    background:
+      radial-gradient(ellipse 900px 500px at 50% -10%, rgba(212,168,83,0.10), transparent 60%),
+      radial-gradient(ellipse 700px 500px at 90% 110%, rgba(79,166,154,0.06), transparent 60%),
+      var(--bg-0);
+    color:var(--cream);
+    font-family:'Inter', sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  body{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:32px 16px;
+  }
+
+  button{ font-family:inherit; }
+  button:focus-visible, .stepper button:focus-visible{
+    outline: 2px solid var(--brass-bright);
+    outline-offset: 2px;
+  }
+
+  .card{
+    width:100%;
+    max-width:460px;
+    background:
+      linear-gradient(180deg, var(--panel), var(--bg-1));
+    border:1px solid var(--line);
+    border-radius:28px;
+    padding:26px 26px 30px;
+    box-shadow: var(--shadow);
+    position:relative;
+    overflow:hidden;
+  }
+
+  .card::before{
+    content:"";
+    position:absolute;
+    inset:0;
+    background: linear-gradient(180deg, rgba(240,200,117,0.06), transparent 30%);
+    pointer-events:none;
+  }
+
+  /* header */
+  header{
+    display:flex;
+    align-items:flex-start;
+    justify-content:space-between;
+    margin-bottom:18px;
+  }
+
+  .brand .eyebrow{
+    font-size:11px;
+    letter-spacing:.16em;
+    text-transform:uppercase;
+    color:var(--brass);
+    font-weight:600;
+    margin:0 0 4px;
+  }
+
+  .brand h1{
+    font-family:'Oswald', sans-serif;
+    font-weight:700;
+    font-size:28px;
+    letter-spacing:.01em;
+    margin:0;
+    color:var(--cream);
+  }
+
+  .brand h1 span{ color:var(--brass-bright); }
+
+  .ref-pitch{
+    text-align:right;
+    flex-shrink:0;
+  }
+  .ref-pitch .label{
+    font-size:10px;
+    letter-spacing:.12em;
+    text-transform:uppercase;
+    color:var(--muted);
+    margin-bottom:4px;
+  }
+  .stepper{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:4px 6px;
+  }
+  .stepper button{
+    width:22px; height:22px;
+    border-radius:6px;
+    border:none;
+    background:transparent;
+    color:var(--brass);
+    font-size:15px;
+    line-height:1;
+    cursor:pointer;
+  }
+  .stepper button:hover{ background:rgba(212,168,83,0.15); }
+  .stepper .val{
+    font-family:'JetBrains Mono', monospace;
+    font-size:13px;
+    min-width:52px;
+    text-align:center;
+    color:var(--cream);
+  }
+
+  /* dial */
+  .dial-wrap{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    margin-top:4px;
+  }
+
+  canvas#dial{
+    width:100%;
+    max-width:380px;
+    height:auto;
+    display:block;
+  }
+
+  .readout{
+    text-align:center;
+    margin-top:-18px;
+  }
+
+  .note-name{
+    font-family:'Oswald', sans-serif;
+    font-weight:700;
+    font-size:64px;
+    line-height:1;
+    color:var(--cream);
+    letter-spacing:.01em;
+    transition:color .15s ease;
+  }
+  .note-name .acc{
+    font-size:0.55em;
+    vertical-align: super;
+    color:var(--brass);
+  }
+
+  .cents-row{
+    display:flex;
+    align-items:baseline;
+    justify-content:center;
+    gap:6px;
+    margin-top:6px;
+    font-family:'JetBrains Mono', monospace;
+  }
+  .cents-row .cents-val{
+    font-size:17px;
+    font-weight:500;
+  }
+  .cents-row .cents-label{
+    font-size:11px;
+    color:var(--muted);
+    letter-spacing:.06em;
+    text-transform:uppercase;
+  }
+
+  .status-text{
+    text-align:center;
+    font-size:12.5px;
+    color:var(--muted);
+    margin-top:6px;
+    min-height:16px;
+    letter-spacing:.02em;
+  }
+
+  /* slide diagram */
+  .slide-section{
+    margin-top:22px;
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:16px 16px 12px;
+  }
+
+  .slide-title{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    margin-bottom:10px;
+  }
+  .slide-title .t{
+    font-size:11px;
+    letter-spacing:.12em;
+    text-transform:uppercase;
+    color:var(--muted);
+  }
+  .slide-title .pos{
+    font-family:'JetBrains Mono', monospace;
+    font-size:13px;
+    color:var(--brass-bright);
+  }
+  .slide-title .pos .alt{
+    color:var(--muted);
+    font-size:11px;
+  }
+
+  svg#slide{ width:100%; height:auto; display:block; }
+
+  .pos-labels{
+    display:flex;
+    justify-content:space-between;
+    padding:2px 6px 0;
+    font-family:'JetBrains Mono', monospace;
+    font-size:11px;
+    color:var(--muted);
+  }
+  .pos-labels span.active{
+    color:var(--brass-bright);
+    font-weight:600;
+  }
+
+  /* controls */
+  .controls{
+    margin-top:24px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:10px;
+  }
+
+  #toggleBtn{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:13px 30px;
+    border-radius:999px;
+    border:1px solid rgba(212,168,83,0.4);
+    background: linear-gradient(180deg, #E7BE72, #C79544);
+    color:#241A0F;
+    font-weight:600;
+    font-size:15px;
+    letter-spacing:.01em;
+    cursor:pointer;
+    box-shadow: 0 10px 24px -8px rgba(212,168,83,0.5);
+    transition: transform .12s ease, box-shadow .12s ease;
+  }
+  #toggleBtn:hover{ transform:translateY(-1px); box-shadow:0 14px 28px -8px rgba(212,168,83,0.6); }
+  #toggleBtn:active{ transform:translateY(0); }
+  #toggleBtn.listening{
+    background: linear-gradient(180deg, #3A2B1B, #2E2117);
+    color:var(--brass-bright);
+    border-color: var(--line);
+  }
+  #toggleBtn svg{ width:16px; height:16px; }
+
+  .hint{
+    font-size:11.5px;
+    color:var(--muted);
+    text-align:center;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    * { transition:none !important; }
+  }
+
+  @media (max-width:380px){
+    .note-name{ font-size:52px; }
+    .card{ padding:20px 18px 24px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="card">
+
+  <header>
+    <div class="brand">
+      <p class="eyebrow">Trombone Tuner</p>
+      <h1>Slide<span>Tune</span></h1>
+    </div>
+    <div class="ref-pitch">
+      <div class="label">Reference</div>
+      <div class="stepper">
+        <button id="refDown" aria-label="Lower reference pitch">−</button>
+        <span class="val"><span id="refVal">440</span> Hz</span>
+        <button id="refUp" aria-label="Raise reference pitch">+</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="dial-wrap">
+    <canvas id="dial" width="760" height="420"></canvas>
+    <div class="readout">
+      <div class="note-name" id="noteName">–</div>
+      <div class="cents-row">
+        <span class="cents-val" id="centsVal">0</span>
+        <span class="cents-label">cents</span>
+      </div>
+    </div>
+    <div class="status-text" id="statusText">Tap “Start Listening” and play a long tone</div>
+  </div>
+
+  <div class="slide-section">
+    <div class="slide-title">
+      <span class="t">Slide position</span>
+      <span class="pos" id="posText">—</span>
+    </div>
+    <svg id="slide" viewBox="0 0 400 60" preserveAspectRatio="none"></svg>
+    <div class="pos-labels" id="posLabels"></div>
+  </div>
+
+  <div class="controls">
+    <button id="toggleBtn">
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Z" stroke="currentColor" stroke-width="1.8"/>
+        <path d="M19 11a7 7 0 0 1-14 0M12 18v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+      <span id="toggleLabel">Start Listening</span>
+    </button>
+    <div class="hint" id="permHint">Uses your microphone — nothing is recorded or sent anywhere.</div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- constants ----------
+  const NOTE_NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+  // trombone players read in flats
+  const FLAT_NAMES = ["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"];
+
+  let refA4 = 440;
+
+  // ---------- DOM ----------
+  const dialCanvas = document.getElementById('dial');
+  const ctx = dialCanvas.getContext('2d');
+  const noteNameEl = document.getElementById('noteName');
+  const centsValEl = document.getElementById('centsVal');
+  const statusTextEl = document.getElementById('statusText');
+  const posTextEl = document.getElementById('posText');
+  const posLabelsEl = document.getElementById('posLabels');
+  const toggleBtn = document.getElementById('toggleBtn');
+  const toggleLabel = document.getElementById('toggleLabel');
+  const refValEl = document.getElementById('refVal');
+  const refUp = document.getElementById('refUp');
+  const refDown = document.getElementById('refDown');
+  const slideSvg = document.getElementById('slide');
+  const permHint = document.getElementById('permHint');
+
+  // ---------- slide position map (computed from harmonic series) ----------
+  // Position 1 fundamental (pedal Bb) ~58.27 Hz at A4=440. Each position down a semitone.
+  // Build map: midi note number -> array of positions (1-7) that can produce it,
+  // using partials 2-6 (in-tune partials) of each position's harmonic series.
+  function computePositionsForRef(a4){
+    const bb1Freq = a4 * Math.pow(2, (34 - 69) / 12); // MIDI 34 = Bb1
+    const map = {}; // midi -> Set of positions
+    for (let pos = 1; pos <= 7; pos++){
+      const fundamental = bb1Freq * Math.pow(2, -(pos - 1) / 12);
+      for (let partial = 2; partial <= 6; partial++){
+        const freq = fundamental * partial;
+        const midi = freqToMidi(freq, a4);
+        if (midi < 28 || midi > 77) continue; // keep to practical trombone range
+        if (!map[midi]) map[midi] = new Set();
+        map[midi].add(pos);
+      }
+    }
+    return map;
+  }
+
+  function freqToMidi(freq, a4){
+    return Math.round(12 * Math.log2(freq / a4) + 69);
+  }
+
+  let positionMap = computePositionsForRef(refA4);
+
+  function positionsForMidi(midi){
+    const set = positionMap[midi];
+    if (!set) return [];
+    return Array.from(set).sort((a,b)=>a-b);
+  }
+
+  // ---------- pitch detection (autocorrelation) ----------
+  let audioCtx, analyser, mic, dataArray, rafId;
+  let listening = false;
+  let smoothedFreq = null;
+
+  function autoCorrelate(buf, sampleRate){
+    const SIZE = buf.length;
+    let rms = 0;
+    for (let i = 0; i < SIZE; i++) rms += buf[i]*buf[i];
+    rms = Math.sqrt(rms / SIZE);
+    if (rms < 0.012) return -1; // too quiet / silence
+
+    let r1 = 0, r2 = SIZE - 1;
+    const thres = 0.2;
+    for (let i = 0; i < SIZE/2; i++){ if (Math.abs(buf[i]) < thres){ r1 = i; break; } }
+    for (let i = 1; i < SIZE/2; i++){ if (Math.abs(buf[SIZE-i]) < thres){ r2 = SIZE-i; break; } }
+
+    const trimmed = buf.slice(r1, r2);
+    const n = trimmed.length;
+    if (n < 8) return -1;
+
+    const c = new Array(n).fill(0);
+    for (let i = 0; i < n; i++){
+      for (let j = 0; j < n - i; j++){
+        c[i] += trimmed[j] * trimmed[j+i];
+      }
+    }
+
+    let d = 0;
+    while (d < n - 1 && c[d] > c[d+1]) d++;
+
+    let maxVal = -1, maxPos = -1;
+    for (let i = d; i < n; i++){
+      if (c[i] > maxVal){ maxVal = c[i]; maxPos = i; }
+    }
+
+    let T0 = maxPos;
+    if (T0 > 0 && T0 < n - 1){
+      const x1 = c[T0-1], x2 = c[T0], x3 = c[T0+1];
+      const a = (x1 + x3 - 2*x2) / 2;
+      const b = (x3 - x1) / 2;
+      if (a) T0 = T0 - b / (2*a);
+    }
+    if (T0 <= 0) return -1;
+    return sampleRate / T0;
+  }
+
+  async function startListening(){
+    try{
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: {
+        echoCancellation:false, noiseSuppression:false, autoGainControl:false
+      }});
+      mic = audioCtx.createMediaStreamSource(stream);
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 2048;
+      mic.connect(analyser);
+      dataArray = new Float32Array(analyser.fftSize);
+
+      listening = true;
+      toggleBtn.classList.add('listening');
+      toggleLabel.textContent = 'Stop Listening';
+      statusTextEl.textContent = 'Listening… play a steady, sustained note';
+      permHint.style.display = 'none';
+      loop();
+    } catch(err){
+      statusTextEl.textContent = 'Microphone access was blocked — check your browser settings';
+    }
+  }
+
+  function stopListening(){
+    listening = false;
+    if (rafId) cancelAnimationFrame(rafId);
+    if (audioCtx) audioCtx.close();
+    toggleBtn.classList.remove('listening');
+    toggleLabel.textContent = 'Start Listening';
+    statusTextEl.textContent = 'Tap “Start Listening” and play a long tone';
+    permHint.style.display = 'block';
+    noteNameEl.innerHTML = '–';
+    centsValEl.textContent = '0';
+    posTextEl.textContent = '—';
+    smoothedFreq = null;
+    drawDial(0, 'idle');
+    renderSlide(null);
+  }
+
+  function loop(){
+    if (!listening) return;
+    analyser.getFloatTimeDomainData(dataArray);
+    const freq = autoCorrelate(dataArray, audioCtx.sampleRate);
+
+    if (freq === -1){
+      statusTextEl.textContent = 'Listening… play a steady, sustained note';
+      smoothedFreq = null;
+    } else {
+      smoothedFreq = smoothedFreq === null ? freq : smoothedFreq + (freq - smoothedFreq) * 0.25;
+      updateReadout(smoothedFreq);
+    }
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function updateReadout(freq){
+    const midiFloat = 12 * Math.log2(freq / refA4) + 69;
+    const midi = Math.round(midiFloat);
+    const cents = Math.round((midiFloat - midi) * 100);
+    const name = FLAT_NAMES[((midi % 12) + 12) % 12];
+    const octave = Math.floor(midi / 12) - 1;
+
+    noteNameEl.innerHTML = name.length > 1
+      ? `${name[0]}<span class="acc">${name.slice(1)}</span>${octave}`
+      : `${name}${octave}`;
+    centsValEl.textContent = (cents > 0 ? '+' : '') + cents;
+
+    let status = 'in-tune';
+    if (cents < -6) status = 'flat';
+    else if (cents > 6) status = 'sharp';
+
+    centsValEl.style.color = status === 'in-tune' ? 'var(--green)' : (status === 'flat' ? 'var(--copper)' : 'var(--teal)');
+    statusTextEl.textContent = status === 'in-tune' ? 'In tune' : (status === 'flat' ? 'Flat — slide out slightly' : 'Sharp — slide in slightly');
+
+    drawDial(cents, status);
+    renderPositions(midi);
+  }
+
+  // ---------- dial rendering ----------
+  const COLORS = {
+    idle: '#8C6E3B',
+    'in-tune': getCss('--green'),
+    flat: getCss('--copper'),
+    sharp: getCss('--teal')
+  };
+  function getCss(v){ return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+
+  function drawDial(cents, status){
+    const W = dialCanvas.width, H = dialCanvas.height;
+    ctx.clearRect(0,0,W,H);
+
+    const cx = W/2, cy = H - 30;
+    const radius = 300;
+    const startAngle = Math.PI;      // 180deg (left)
+    const endAngle = 0;              // 0deg (right)
+
+    // background arc
+    ctx.lineWidth = 22;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(212,168,83,0.12)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, startAngle, endAngle, true);
+    ctx.stroke();
+
+    // center green safe zone (-6 to +6 cents out of -50..50 => small arc near middle)
+    const zoneHalf = (6/50) * (Math.PI/2);
+    ctx.strokeStyle = 'rgba(140,187,106,0.35)';
+    ctx.lineWidth = 22;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, Math.PI/2 - zoneHalf, Math.PI/2 + zoneHalf, false);
+    ctx.stroke();
+
+    // tick marks every 10 cents from -50 to 50
+    ctx.strokeStyle = 'rgba(242,232,213,0.45)';
+    ctx.lineWidth = 2;
+    ctx.font = '20px JetBrains Mono, monospace';
+    ctx.fillStyle = 'rgba(160,147,122,0.8)';
+    ctx.textAlign = 'center';
+    for (let c = -50; c <= 50; c += 10){
+      const a = Math.PI/2 - (c/50) * (Math.PI/2);
+      const inner = radius - 20, outer = radius + 8;
+      const x1 = cx + inner*Math.cos(a), y1 = cy - inner*Math.sin(a);
+      const x2 = cx + outer*Math.cos(a), y2 = cy - outer*Math.sin(a);
+      ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+      if (c % 25 === 0){
+        const lx = cx + (radius+34)*Math.cos(a), ly = cy - (radius+34)*Math.sin(a);
+        ctx.fillText((c>0?'+':'')+c, lx, ly);
+      }
+    }
+
+    // needle
+    const clamped = Math.max(-50, Math.min(50, cents));
+    const angle = Math.PI/2 - (clamped/50) * (Math.PI/2);
+    const needleLen = radius - 40;
+    const color = COLORS[status] || COLORS.idle;
+
+    ctx.save();
+    ctx.shadowColor = color;
+    ctx.shadowBlur = status === 'idle' ? 0 : 18;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + needleLen*Math.cos(angle), cy - needleLen*Math.sin(angle));
+    ctx.stroke();
+    ctx.restore();
+
+    // hub
+    ctx.beginPath();
+    ctx.fillStyle = color;
+    ctx.arc(cx, cy, 10, 0, Math.PI*2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.fillStyle = '#1E1610';
+    ctx.arc(cx, cy, 4, 0, Math.PI*2);
+    ctx.fill();
+  }
+
+  // ---------- slide diagram ----------
+  const NS = 'http://www.w3.org/2000/svg';
+  function buildSlideBase(){
+    slideSvg.innerHTML = '';
+    // rail
+    const rail = document.createElementNS(NS,'line');
+    rail.setAttribute('x1','30'); rail.setAttribute('x2','380');
+    rail.setAttribute('y1','30'); rail.setAttribute('y2','30');
+    rail.setAttribute('stroke','rgba(212,168,83,0.25)');
+    rail.setAttribute('stroke-width','6');
+    rail.setAttribute('stroke-linecap','round');
+    slideSvg.appendChild(rail);
+
+    // brace (stationary part near player, left side)
+    const brace = document.createElementNS(NS,'rect');
+    brace.setAttribute('x','14'); brace.setAttribute('y','16');
+    brace.setAttribute('width','22'); brace.setAttribute('height','28');
+    brace.setAttribute('rx','4');
+    brace.setAttribute('fill','#3A2B1B');
+    brace.setAttribute('stroke','rgba(212,168,83,0.35)');
+    slideSvg.appendChild(brace);
+
+    // 7 position ticks
+    for (let i=0;i<7;i++){
+      const x = 60 + i * (300/6);
+      const tick = document.createElementNS(NS,'line');
+      tick.setAttribute('x1', x); tick.setAttribute('x2', x);
+      tick.setAttribute('y1','20'); tick.setAttribute('y2','40');
+      tick.setAttribute('stroke','rgba(212,168,83,0.3)');
+      tick.setAttribute('stroke-width','2');
+      slideSvg.appendChild(tick);
+    }
+
+    // moving marker
+    const marker = document.createElementNS(NS,'circle');
+    marker.setAttribute('id','slideMarker');
+    marker.setAttribute('cy','30');
+    marker.setAttribute('r','9');
+    marker.setAttribute('fill','var(--brass-dim)');
+    marker.setAttribute('cx','60');
+    marker.style.transition = 'cx .18s ease, fill .18s ease';
+    slideSvg.appendChild(marker);
+
+    // labels 1-7 under diagram
+    posLabelsEl.innerHTML = '';
+    for (let i=1;i<=7;i++){
+      const span = document.createElement('span');
+      span.textContent = i;
+      span.dataset.pos = i;
+      posLabelsEl.appendChild(span);
+    }
+  }
+  buildSlideBase();
+
+  function posToX(pos){
+    return 60 + (pos-1) * (300/6);
+  }
+
+  function renderPositions(midi){
+    const positions = positionsForMidi(midi);
+    renderSlide(positions);
+  }
+
+  function renderSlide(positions){
+    const marker = document.getElementById('slideMarker');
+    [...posLabelsEl.children].forEach(s => s.classList.remove('active'));
+
+    if (!positions || positions.length === 0){
+      marker.setAttribute('fill', 'var(--brass-dim)');
+      posTextEl.textContent = '—';
+      return;
+    }
+    const primary = positions[0];
+    marker.setAttribute('cx', posToX(primary));
+    marker.setAttribute('fill', 'var(--brass-bright)');
+
+    const label = posLabelsEl.children[primary-1];
+    if (label) label.classList.add('active');
+
+    if (positions.length > 1){
+      posTextEl.innerHTML = `${primary} <span class="alt">(alt: ${positions.slice(1).join(', ')})</span>`;
+    } else {
+      posTextEl.textContent = String(primary);
+    }
+  }
+
+  // ---------- controls ----------
+  toggleBtn.addEventListener('click', () => {
+    if (listening) stopListening(); else startListening();
+  });
+
+  refUp.addEventListener('click', () => { setRef(refA4 + 1); });
+  refDown.addEventListener('click', () => { setRef(refA4 - 1); });
+
+  function setRef(v){
+    refA4 = Math.max(415, Math.min(466, v));
+    refValEl.textContent = refA4;
+    positionMap = computePositionsForRef(refA4);
+  }
+
+  // ---------- init ----------
+  drawDial(0, 'idle');
+  renderSlide(null);
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    statusTextEl.textContent = 'This browser does not support microphone input';
+    toggleBtn.disabled = true;
+    toggleBtn.style.opacity = 0.5;
+  }
+
+  // keep dial crisp on resize
+  function fitCanvas(){
+    const ratio = window.devicePixelRatio || 1;
+    dialCanvas.width = 760 * 1;
+    dialCanvas.height = 420 * 1;
+  }
+  fitCanvas();
+})();
+</script>
+</body>
+</html>
